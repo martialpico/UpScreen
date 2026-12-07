@@ -865,122 +865,43 @@ function Hero() {
   );
 }
 
-// Main VSL (Wistia). A light facade shows the video's own thumbnail and a
-// play button; the Wistia player only loads on click, so it adds nothing to
-// the first page load.
-const heroVideoId = "fp7irsnikd";
-const heroThumb = "https://embed-ssl.wistia.com/deliveries/fa13e1f1ce5630eeddd3b20283bc2adcbc2e4e9e.jpg";
-const heroThumbAt = (w: number, h: number) => `${heroThumb}?image_crop_resized=${w}x${h}`;
+// Main VSL (Wistia web component). Wistia's own player shows the real
+// thumbnail and controls; its scripts are loaded once, after first paint.
+const heroVideoId = "dgktyyw1kj";
 
-// Wistia player options: brand colour, full controls, and full screen allowed
-// (button in the player bar, plus auto full screen when a phone rotates).
+// Player options shared with the portfolio iframes below.
 const wistiaParams =
   "autoPlay=true&playsinline=true&playerColor=E94445&fullscreenButton=true&playbar=true&fullscreenOnRotateToLandscape=true";
 
-type FullscreenDoc = Document & {
-  webkitFullscreenElement?: Element | null;
-  webkitFullscreenEnabled?: boolean;
-  webkitExitFullscreen?: () => void;
-};
-type FullscreenEl = HTMLElement & { webkitRequestFullscreen?: () => void };
+function loadWistiaPlayer(mediaId: string) {
+  const add = (src: string, module = false) => {
+    if (document.querySelector(`script[src="${src}"]`)) return;
+    const s = document.createElement("script");
+    s.src = src;
+    s.async = true;
+    if (module) s.type = "module";
+    document.head.appendChild(s);
+  };
+  add("https://fast.wistia.com/player.js");
+  add(`https://fast.wistia.com/embed/${mediaId}.js`, true);
+}
 
 function HeroVideo() {
-  const [playing, setPlaying] = useState(false);
-  const [thumbFailed, setThumbFailed] = useState(false);
-  const [canFullscreen, setCanFullscreen] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const frameRef = useRef<HTMLDivElement>(null);
-
-  // Our own full screen button for desktop and Android. On iPhone, where web
-  // pages cannot go full screen, the Wistia player's native button is used.
   useEffect(() => {
-    const doc = document as FullscreenDoc;
-    setCanFullscreen(Boolean(doc.fullscreenEnabled || doc.webkitFullscreenEnabled));
-    const onChange = () =>
-      setIsFullscreen(Boolean(doc.fullscreenElement || doc.webkitFullscreenElement));
-    document.addEventListener("fullscreenchange", onChange);
-    document.addEventListener("webkitfullscreenchange", onChange);
-    return () => {
-      document.removeEventListener("fullscreenchange", onChange);
-      document.removeEventListener("webkitfullscreenchange", onChange);
-    };
+    const run = () => loadWistiaPlayer(heroVideoId);
+    const w = window as Window & { requestIdleCallback?: (cb: () => void) => number };
+    if (w.requestIdleCallback) w.requestIdleCallback(run);
+    else setTimeout(run, 200);
   }, []);
 
-  const toggleFullscreen = () => {
-    const doc = document as FullscreenDoc;
-    if (doc.fullscreenElement || doc.webkitFullscreenElement) {
-      (doc.exitFullscreen ?? doc.webkitExitFullscreen)?.call(doc);
-      return;
-    }
-    const el = frameRef.current as FullscreenEl | null;
-    if (!el) return;
-    setPlaying(true);
-    if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
-    else el.webkitRequestFullscreen?.();
-  };
-
   return (
-    <div ref={frameRef} className="hero-video relative aspect-video bg-onyx">
-      {canFullscreen && (
-        <button
-          type="button"
-          onClick={toggleFullscreen}
-          aria-label={isFullscreen ? "Quitter le plein écran" : "Regarder en plein écran"}
-          title={isFullscreen ? "Quitter le plein écran" : "Plein écran"}
-          className="absolute right-3 top-3 z-20 grid h-10 w-10 place-items-center rounded-full border border-white/15 bg-onyx/55 text-off-white/85 backdrop-blur-md transition hover:bg-onyx/80 hover:text-white sm:right-4 sm:top-4"
-        >
-          <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            {isFullscreen ? (
-              <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
-            ) : (
-              <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
-            )}
-          </svg>
-        </button>
-      )}
-      {playing ? (
-        <iframe
-          src={`https://fast.wistia.net/embed/iframe/${heroVideoId}?${wistiaParams}`}
-          title="Vidéo de présentation UpScreen"
-          allow="autoplay; fullscreen; picture-in-picture"
-          allowFullScreen
-          className="absolute inset-0 h-full w-full border-0"
-        />
-      ) : (
-        <button
-          type="button"
-          onClick={() => setPlaying(true)}
-          aria-label="Lire la vidéo de présentation UpScreen"
-          className="absolute inset-0 h-full w-full"
-        >
-          {thumbFailed ? (
-            <img
-              src={`https://fast.wistia.com/embed/medias/${heroVideoId}/swatch`}
-              alt=""
-              className="absolute inset-0 h-full w-full scale-110 object-cover blur-[6px]"
-            />
-          ) : (
-            <img
-              src={heroThumbAt(960, 540)}
-              srcSet={`${heroThumbAt(640, 360)} 640w, ${heroThumbAt(960, 540)} 960w, ${heroThumbAt(1280, 720)} 1280w, ${heroThumbAt(1920, 1080)} 1920w`}
-              sizes="(min-width: 1024px) 976px, 100vw"
-              alt=""
-              fetchPriority="high"
-              onError={() => setThumbFailed(true)}
-              className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.02]"
-            />
-          )}
-          <span className="absolute inset-0 bg-gradient-to-t from-onyx/45 via-transparent to-transparent" />
-          <span className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-3">
-            <span className="grid h-16 w-16 place-items-center rounded-full bg-brand shadow-[0_0_40px_rgba(233,68,69,0.55)] transition-transform duration-300 group-hover:scale-110 sm:h-20 sm:w-20">
-              <span className="ml-1 h-0 w-0 border-y-[8px] border-l-[13px] border-y-transparent border-l-white sm:border-y-[10px] sm:border-l-[16px]" />
-            </span>
-            <span className="rounded-full bg-onyx/55 px-3 py-1 text-xs font-semibold text-off-white/85 backdrop-blur-md">
-              Regarder · 1:18
-            </span>
-          </span>
-        </button>
-      )}
+    <div className="hero-video relative aspect-video overflow-hidden bg-onyx">
+      <wistia-player
+        media-id={heroVideoId}
+        aspect="1.7777777777777777"
+        player-color="E94445"
+        class="absolute inset-0 block h-full w-full"
+      />
     </div>
   );
 }

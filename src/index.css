@@ -1341,3 +1341,10 @@
 @media (max-width: 639px) {
   .reviews-viewport { -webkit-mask-image: linear-gradient(to right, transparent, black 3%, black 97%, transparent); mask-image: linear-gradient(to right, transparent, black 3%, black 97%, transparent); }
 }
+
+/* Vidéo de présentation : aperçu flou tant que le lecteur Wistia charge. */
+wistia-player[media-id='dgktyyw1kj']:not(:defined) {
+  background: center / contain no-repeat url('https://fast.wistia.com/embed/medias/dgktyyw1kj/swatch');
+  display: block;
+  filter: blur(5px);
+}
